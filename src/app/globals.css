@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+:root {
+  --klyvora-navy: #00337c;
+  --klyvora-navy-dark: #002357;
+  --klyvora-gold: #ffc400;
+  --klyvora-bg: #f8fafc;
+  --klyvora-surface: #ffffff;
+  --klyvora-ink: #0f172a;
+  --klyvora-muted: #64748b;
+  --klyvora-border: #e2e8f0;
+}
+
+body {
+  background-color: var(--klyvora-bg);
+  color: var(--klyvora-ink);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
