@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -147,7 +147,7 @@ model Contact {
   subscriptionStatus String    @default("PENDING") // SUBSCRIBED | UNSUBSCRIBED | PENDING | SUPPRESSED
   consentAt          DateTime?
   consentSource      String?
-  customProperties   String    @default("{}") // JSON object of custom key/value properties
+  customProperties   String    @default("{}") @db.LongText // JSON object of custom key/value properties
   totalOrders        Int       @default(0)
   totalSpent         Float     @default(0)
   averageOrderValue  Float     @default(0)
@@ -234,7 +234,7 @@ model Segment {
   workspaceId    String
   name           String
   description    String?
-  definitionJson String   // Nested AND/OR condition AST
+  definitionJson String   @db.LongText // Nested AND/OR condition AST
   estimatedCount Int      @default(0)
   lastComputedAt DateTime?
   createdAt      DateTime @default(now())
@@ -257,7 +257,7 @@ model ProviderConfiguration {
   name                 String
   isActive             Boolean   @default(true)
   isDefault            Boolean   @default(false)
-  encryptedCredentials String    // AES-256-GCM encrypted JSON payload
+  encryptedCredentials String    @db.LongText // AES-256-GCM encrypted JSON payload
   senderEmail          String
   senderName           String
   replyToEmail         String?
@@ -285,7 +285,7 @@ model SendingDomain {
   dkimStatus         String    @default("PENDING")
   dmarcStatus        String    @default("PENDING")
   mailFromStatus     String    @default("PENDING")
-  dnsRecordsJson     String    @default("[]")
+  dnsRecordsJson     String    @default("[]") @db.LongText
   verifiedAt         DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -302,9 +302,9 @@ model EmailTemplate {
   category    String   @default("general")
   subject     String?
   previewText String?
-  designJson  String   // Structured block-based JSON model
-  htmlContent String   // Pre-rendered responsive HTML
-  textContent String   // Plain text fallback
+  designJson  String   @db.LongText // Structured block-based JSON model
+  htmlContent String   @db.LongText // Pre-rendered responsive HTML
+  textContent String   @db.LongText // Plain text fallback
   isStarter   Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -348,9 +348,9 @@ model Campaign {
   previewText      String?
   segmentId        String?
   templateId       String?
-  designJson       String    @default("{}")
-  htmlContent      String    @default("")
-  textContent      String    @default("")
+  designJson       String    @default("{}") @db.LongText
+  htmlContent      String    @default("") @db.LongText
+  textContent      String    @default("") @db.LongText
   scheduledAt      DateTime?
   startedAt        DateTime?
   completedAt      DateTime?
@@ -431,7 +431,7 @@ model ProviderEvent {
   providerMessageId String?
   recipientEmail    String?
   idempotencyKey    String   @unique
-  rawPayload        String
+  rawPayload        String   @db.LongText
   processedAt       DateTime @default(now())
 
   workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -443,7 +443,7 @@ model QueuedJob {
   id             String    @id @default(cuid())
   workspaceId    String?
   jobType        String    // CAMPAIGN_DISPATCH | CAMPAIGN_SEND_RECIPIENT | AUTOMATION_STEP | STORE_SYNC | WEBHOOK_DELIVERY
-  payloadJson    String
+  payloadJson    String    @db.LongText
   status         String    @default("PENDING") // PENDING | PROCESSING | COMPLETED | FAILED | DEAD_LETTER
   priority       Int       @default(5)
   attempts       Int       @default(0)
@@ -639,7 +639,7 @@ model CustomerEvent {
   source         String
   externalRefId  String?
   idempotencyKey String   @unique
-  propertiesJson String   @default("{}")
+  propertiesJson String   @default("{}") @db.LongText
   occurredAt     DateTime @default(now())
   createdAt      DateTime @default(now())
 
@@ -713,7 +713,7 @@ model AuditLog {
   action      String
   entityType  String
   entityId    String?
-  detailsJson String   @default("{}")
+  detailsJson String   @default("{}") @db.LongText
   ipAddress   String?
   createdAt   DateTime @default(now())
 
