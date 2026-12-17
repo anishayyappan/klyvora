@@ -110,8 +110,24 @@ export async function POST(req: NextRequest) {
     );
     await setSessionCookie(res, rawToken);
     return res;
-  } catch (err) {
+  } catch (err: unknown) {
     console.error("[Register Error]", err);
+    const code =
+      typeof err === "object" && err !== null && "code" in err
+        ? String((err as { code?: unknown }).code)
+        : "";
+    if (code === "P2021") {
+      return NextResponse.json(
+        { error: "Database tables are not initialized yet. Run prisma db push." },
+        { status: 500 }
+      );
+    }
+    if (code === "P1001" || code === "P1000") {
+      return NextResponse.json(
+        { error: "Cannot connect to database. Check DATABASE_URL." },
+        { status: 500 }
+      );
+    }
     return NextResponse.json({ error: "Registration failed" }, { status: 500 });
   }
 }
