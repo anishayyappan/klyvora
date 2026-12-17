@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/crypto";
 import { createSession, setSessionCookie } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
+import { ensureDatabaseReady } from "@/lib/db-init";
 
 const LoginSchema = z.object({
   email: z.string().email(),
@@ -12,6 +13,7 @@ const LoginSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    await ensureDatabaseReady();
     const body = await req.json();
     const parsed = LoginSchema.safeParse(body);
     if (!parsed.success) {

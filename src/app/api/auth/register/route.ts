@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/crypto";
 import { createSession, setSessionCookie } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
+import { ensureDatabaseReady } from "@/lib/db-init";
 
 const RegisterSchema = z.object({
   name: z.string().min(2).max(100),
@@ -22,6 +23,7 @@ function slugify(input: string): string {
 
 export async function POST(req: NextRequest) {
   try {
+    await ensureDatabaseReady();
     const body = await req.json();
     const parsed = RegisterSchema.safeParse(body);
     if (!parsed.success) {
