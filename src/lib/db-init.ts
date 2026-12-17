@@ -1,9 +1,5 @@
-import { execFile } from "child_process";
-import path from "path";
-import { promisify } from "util";
 import { prisma } from "./prisma";
-
-const execFileAsync = promisify(execFile);
+import { MYSQL_DDL_STATEMENTS } from "./mysql-ddl";
 
 let tablesVerified = false;
 let initPromise: Promise<void> | null = null;
@@ -16,32 +12,26 @@ export async function ensureDatabaseReady(): Promise<void> {
     tablesVerified = true;
     return;
   } catch {
-    // Table likely does not exist yet — run prisma db push once
+    // Tables do not exist yet — create them directly via Prisma Client
   }
 
   if (!initPromise) {
     initPromise = (async () => {
-      const prismaCli = path.resolve(
-        process.cwd(),
-        "node_modules",
-        "prisma",
-        "build",
-        "index.js"
-      );
-      try {
-        await execFileAsync(
-          process.execPath,
-          [prismaCli, "db", "push", "--skip-generate"],
-          { env: process.env, timeout: 60000 }
-        );
-      } catch (err: unknown) {
-        const stderr =
-          typeof err === "object" && err !== null && "stderr" in err
-            ? String((err as { stderr?: unknown }).stderr || "")
-            : "";
-        const msg = err instanceof Error ? err.message : "prisma db push failed";
-        const combined = `${msg} ${stderr}`.replace(/mysql:\/\/[^\s"']+/gi, "mysql://***");
-        throw new Error(combined.trim().slice(0, 500));
+      for (const stmt of MYSQL_DDL_STATEMENTS) {
+        try {
+          await prisma.$executeRawUnsafe(stmt);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          // Ignore idempotent "already exists" / duplicate constraint errors
+          if (
+            msg.includes("already exists") ||
+            msg.includes("Duplicate key name") ||
+            msg.includes("Duplicate foreign key")
+          ) {
+            continue;
+          }
+          throw err;
+        }
       }
       await prisma.user.count();
       tablesVerified = true;
