@@ -130,6 +130,9 @@ export async function POST(req: NextRequest) {
         { status: 500 }
       );
     }
-    return NextResponse.json({ error: "Registration failed" }, { status: 500 });
+    const rawMsg =
+      err instanceof Error ? err.message : "Registration failed";
+    const safeMsg = rawMsg.replace(/mysql:\/\/[^\s"']+/gi, "mysql://***");
+    return NextResponse.json({ error: safeMsg }, { status: 500 });
   }
 }

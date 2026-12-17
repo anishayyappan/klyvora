@@ -28,11 +28,21 @@ export async function ensureDatabaseReady(): Promise<void> {
         "build",
         "index.js"
       );
-      await execFileAsync(
-        process.execPath,
-        [prismaCli, "db", "push", "--skip-generate"],
-        { env: process.env, timeout: 60000 }
-      );
+      try {
+        await execFileAsync(
+          process.execPath,
+          [prismaCli, "db", "push", "--skip-generate"],
+          { env: process.env, timeout: 60000 }
+        );
+      } catch (err: unknown) {
+        const stderr =
+          typeof err === "object" && err !== null && "stderr" in err
+            ? String((err as { stderr?: unknown }).stderr || "")
+            : "";
+        const msg = err instanceof Error ? err.message : "prisma db push failed";
+        const combined = `${msg} ${stderr}`.replace(/mysql:\/\/[^\s"']+/gi, "mysql://***");
+        throw new Error(combined.trim().slice(0, 500));
+      }
       await prisma.user.count();
       tablesVerified = true;
     })().finally(() => {
