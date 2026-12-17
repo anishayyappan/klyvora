@@ -133,7 +133,33 @@ export async function executeCampaignRecipientJob(params: {
     unsubscribe_url: unsubscribeUrl,
   };
 
-  const html = interpolateVariables(campaign.htmlContent, vars);
+  const recipientRecord = await prisma.campaignRecipient.findUnique({
+    where: {
+      campaignId_contactId: {
+        campaignId: campaign.id,
+        contactId: contact.id,
+      },
+    },
+    select: { id: true },
+  });
+
+  let html = interpolateVariables(campaign.htmlContent, vars);
+  if (recipientRecord) {
+    // Rewrite external links for click tracking (excluding unsubscribe links)
+    html = html.replace(
+      /href="(https?:\/\/[^"]+)"/gi,
+      (match, url) => {
+        if (String(url).includes("/api/contacts/unsubscribe")) return match;
+        return `href="${appUrl}/api/track/click/${recipientRecord.id}?url=${encodeURIComponent(
+          url
+        )}"`;
+      }
+    );
+    const pixel = `<img src="${appUrl}/api/track/open/${recipientRecord.id}" width="1" height="1" alt="" style="display:none;" />`;
+    html = html.includes("</body>")
+      ? html.replace("</body>", `${pixel}</body>`)
+      : `${html}${pixel}`;
+  }
   const text = interpolateVariables(campaign.textContent, vars);
   const subject = interpolateVariables(campaign.subject, vars);
 

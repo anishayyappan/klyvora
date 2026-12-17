@@ -103,7 +103,12 @@ export default function CampaignsPage() {
                 {campaigns.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900">{c.name}</div>
+                      <Link
+                        href={`/campaigns/${c.id}`}
+                        className="font-semibold text-[#00337C] hover:underline"
+                      >
+                        {c.name}
+                      </Link>
                       <div className="text-xs text-slate-500 truncate max-w-xs">
                         {c.subject}
                       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { Workflow, Plus, Play, Pause, Zap } from "lucide-react";
 
 interface AutomationItem {
@@ -28,25 +29,95 @@ const PREBUILT_BLUEPRINTS = [
     ],
   },
   {
-    name: "Abandoned Checkout Recovery",
-    triggerType: "CHECKOUT_STARTED",
-    description: "Recover abandoned checkouts; automatically exits if customer completes purchase.",
+    name: "Abandoned Cart Recovery",
+    triggerType: "ADDED_TO_CART",
+    description: "Nudge shoppers who added items to cart; exits automatically on purchase.",
     nodes: [
-      { nodeKey: "n1", nodeType: "TRIGGER", label: "Checkout Started", config: {}, nextNodeKey: "n2" },
-      { nodeKey: "n2", nodeType: "WAIT", label: "Wait 1 hour", config: { delayMinutes: 60 }, nextNodeKey: "n3" },
-      { nodeKey: "n3", nodeType: "SEND_EMAIL", label: "Cart Reminder", config: { subject: "You left items in your cart" }, nextNodeKey: "n4" },
+      { nodeKey: "n1", nodeType: "TRIGGER", label: "Added to Cart", config: {}, nextNodeKey: "n2" },
+      { nodeKey: "n2", nodeType: "WAIT", label: "Wait 2 hours", config: { delayMinutes: 120 }, nextNodeKey: "n3" },
+      { nodeKey: "n3", nodeType: "SEND_EMAIL", label: "Cart Reminder", config: { subject: "Still thinking about your cart, {{first_name}}?" }, nextNodeKey: "n4" },
       { nodeKey: "n4", nodeType: "END", label: "End Journey", config: {}, nextNodeKey: null },
     ],
   },
   {
-    name: "Post-Purchase VIP Follow-up",
+    name: "Abandoned Checkout Recovery",
+    triggerType: "CHECKOUT_STARTED",
+    description: "Recover abandoned checkouts; exits automatically if customer completes purchase.",
+    nodes: [
+      { nodeKey: "n1", nodeType: "TRIGGER", label: "Checkout Started", config: {}, nextNodeKey: "n2" },
+      { nodeKey: "n2", nodeType: "WAIT", label: "Wait 1 hour", config: { delayMinutes: 60 }, nextNodeKey: "n3" },
+      { nodeKey: "n3", nodeType: "SEND_EMAIL", label: "Checkout Reminder", config: { subject: "Complete your checkout before items sell out" }, nextNodeKey: "n4" },
+      { nodeKey: "n4", nodeType: "END", label: "End Journey", config: {}, nextNodeKey: null },
+    ],
+  },
+  {
+    name: "Post-Purchase Follow-up",
     triggerType: "ORDER_PLACED",
     description: "Thank buyers and tag high spenders automatically.",
     nodes: [
       { nodeKey: "n1", nodeType: "TRIGGER", label: "Order Placed", config: {}, nextNodeKey: "n2" },
       { nodeKey: "n2", nodeType: "CONDITION", label: "Spent >= ₹5,000?", config: { field: "totalSpent", value: 5000 }, trueNodeKey: "n3", falseNodeKey: "n4" },
       { nodeKey: "n3", nodeType: "ADD_TAG", label: "Tag VIP", config: { tagName: "vip" }, nextNodeKey: "n4" },
-      { nodeKey: "n4", nodeType: "SEND_EMAIL", label: "Order Thank You", config: { subject: "Thank you for your order!" }, nextNodeKey: null },
+      { nodeKey: "n4", nodeType: "SEND_EMAIL", label: "Order Thank You", config: { subject: "Thank you for your order, {{first_name}}!" }, nextNodeKey: null },
+    ],
+  },
+  {
+    name: "Product Replenishment Reminder",
+    triggerType: "ORDER_PLACED",
+    description: "Remind repeat-consumable buyers to restock after 30 days.",
+    nodes: [
+      { nodeKey: "n1", nodeType: "TRIGGER", label: "Order Placed", config: {}, nextNodeKey: "n2" },
+      { nodeKey: "n2", nodeType: "WAIT", label: "Wait 30 days", config: { delayMinutes: 43200 }, nextNodeKey: "n3" },
+      { nodeKey: "n3", nodeType: "SEND_EMAIL", label: "Time to Restock", config: { subject: "Running low? Reorder in 1 click" }, nextNodeKey: null },
+    ],
+  },
+  {
+    name: "Customer Winback",
+    triggerType: "CUSTOMER_INACTIVE",
+    description: "Re-engage lapsed buyers who haven't ordered in 60+ days.",
+    nodes: [
+      { nodeKey: "n1", nodeType: "TRIGGER", label: "Customer Inactive", config: {}, nextNodeKey: "n2" },
+      { nodeKey: "n2", nodeType: "SEND_EMAIL", label: "We Miss You Offer", config: { subject: "We miss you — enjoy 15% off your next order" }, nextNodeKey: null },
+    ],
+  },
+  {
+    name: "First-to-Second Purchase Conversion",
+    triggerType: "ORDER_PLACED",
+    description: "Convert one-time buyers into repeat customers.",
+    nodes: [
+      { nodeKey: "n1", nodeType: "TRIGGER", label: "Order Placed", config: {}, nextNodeKey: "n2" },
+      { nodeKey: "n2", nodeType: "WAIT", label: "Wait 14 days", config: { delayMinutes: 20160 }, nextNodeKey: "n3" },
+      { nodeKey: "n3", nodeType: "CONDITION", label: "Orders == 1?", config: { field: "totalOrders", value: 1 }, trueNodeKey: "n4", falseNodeKey: null },
+      { nodeKey: "n4", nodeType: "SEND_EMAIL", label: "Second Order Perk", config: { subject: "A special thank-you gift for your 2nd order" }, nextNodeKey: null },
+    ],
+  },
+  {
+    name: "Customer Birthday Campaign",
+    triggerType: "CUSTOM_EVENT",
+    description: "Celebrate customer birthdays with a personalized reward.",
+    nodes: [
+      { nodeKey: "n1", nodeType: "TRIGGER", label: "Birthday Event", config: {}, nextNodeKey: "n2" },
+      { nodeKey: "n2", nodeType: "SEND_EMAIL", label: "Birthday Gift", config: { subject: "Happy Birthday {{first_name}}! Here's a gift" }, nextNodeKey: null },
+    ],
+  },
+  {
+    name: "Customer Re-engagement",
+    triggerType: "CUSTOMER_INACTIVE",
+    description: "Verify interest from unengaged subscribers before sunsetting.",
+    nodes: [
+      { nodeKey: "n1", nodeType: "TRIGGER", label: "Subscriber Inactive", config: {}, nextNodeKey: "n2" },
+      { nodeKey: "n2", nodeType: "SEND_EMAIL", label: "Still Want Emails?", config: { subject: "Do you still want to hear from us?" }, nextNodeKey: null },
+    ],
+  },
+  {
+    name: "VIP Customer Journey",
+    triggerType: "ORDER_PLACED",
+    description: "Exclusive concierge perks for top-tier customers.",
+    nodes: [
+      { nodeKey: "n1", nodeType: "TRIGGER", label: "Order Placed", config: {}, nextNodeKey: "n2" },
+      { nodeKey: "n2", nodeType: "CONDITION", label: "Spent >= ₹10,000?", config: { field: "totalSpent", value: 10000 }, trueNodeKey: "n3", falseNodeKey: null },
+      { nodeKey: "n3", nodeType: "ADD_TAG", label: "Add VIP Tier", config: { tagName: "vip-gold" }, nextNodeKey: "n4" },
+      { nodeKey: "n4", nodeType: "SEND_EMAIL", label: "VIP Welcome", config: { subject: "Welcome to our VIP Inner Circle" }, nextNodeKey: null },
     ],
   },
 ];
@@ -109,9 +180,9 @@ export default function AutomationsPage() {
       {showCreate && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
           <h2 className="text-sm font-semibold text-slate-900">
-            Prebuilt Ecommerce Journeys
+            Prebuilt Ecommerce Journeys ({PREBUILT_BLUEPRINTS.length} blueprints)
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {PREBUILT_BLUEPRINTS.map((bp) => (
               <div
                 key={bp.name}
@@ -158,9 +229,12 @@ export default function AutomationsPage() {
                   <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                     {f.triggerType}
                   </span>
-                  <h3 className="text-base font-semibold text-slate-900 mt-2">
+                  <Link
+                    href={`/automations/${f.id}`}
+                    className="block text-base font-semibold text-[#00337C] hover:underline mt-2"
+                  >
                     {f.name}
-                  </h3>
+                  </Link>
                   {f.description && (
                     <p className="text-xs text-slate-500 mt-0.5">{f.description}</p>
                   )}
@@ -186,7 +260,6 @@ export default function AutomationsPage() {
                 </button>
               </div>
 
-              {/* Visual Node Sequence */}
               <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
                 {f.nodes.map((n, idx) => (
                   <React.Fragment key={n.id}>

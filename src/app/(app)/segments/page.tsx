@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Filter, Plus, Users, Trash2 } from "lucide-react";
+import { Filter, Plus, Users, Trash2, RefreshCw } from "lucide-react";
 
 interface SegmentItem {
   id: string;
@@ -241,7 +241,30 @@ export default function SegmentsPage() {
                   <Users className="w-3.5 h-3.5" />
                   {s.estimatedCount.toLocaleString()} contacts
                 </span>
-                <span>{new Date(s.updatedAt).toLocaleDateString()}</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    title="Recompute"
+                    onClick={async () => {
+                      await fetch(`/api/segments/${s.id}`, { method: "POST" });
+                      loadSegments();
+                    }}
+                    className="p-1 text-slate-500 hover:bg-slate-100 rounded"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Delete"
+                    onClick={async () => {
+                      await fetch(`/api/segments/${s.id}`, { method: "DELETE" });
+                      loadSegments();
+                    }}
+                    className="p-1 text-red-500 hover:bg-red-50 rounded"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           ))
