@@ -69,6 +69,8 @@ model Workspace {
   consentRecords        ConsentRecord[]
   suppressionRecords    SuppressionRecord[]
   segments              Segment[]
+  lists                 ContactList[]
+  signupForms           SignupForm[]
   emailTemplates        EmailTemplate[]
   emailAssets           EmailAsset[]
   sendingDomains        SendingDomain[]
@@ -161,6 +163,7 @@ model Contact {
 
   workspace            Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   tags                 ContactTag[]
+  listMemberships      ContactListMember[]
   consentRecords       ConsentRecord[]
   campaignRecipients   CampaignRecipient[]
   deliveryLogs         EmailDeliveryLog[]
@@ -330,6 +333,57 @@ model EmailAsset {
   @@index([workspaceId])
 }
 
+model ContactList {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  members     ContactListMember[]
+  campaigns   Campaign[]
+  signupForms SignupForm[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+model ContactListMember {
+  listId    String
+  contactId String
+  addedAt   DateTime @default(now())
+
+  list      ContactList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  contact   Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([listId, contactId])
+}
+
+model SignupForm {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  listId         String?
+  name           String
+  formType       String   @default("POPUP") // POPUP | FLYOUT | EMBEDDED
+  status         String   @default("ACTIVE") // DRAFT | ACTIVE | PAUSED
+  headline       String
+  subheadline    String?
+  buttonText     String   @default("Subscribe")
+  successMessage String   @default("Thanks for subscribing!")
+  accentColor    String   @default("#00337C")
+  triggerDelaySec Int     @default(5)
+  submissions    Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace      Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  list           ContactList? @relation(fields: [listId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, status])
+}
+
 // ---------------------------------------------------------------------------
 // 4. CAMPAIGNS, DELIVERY LOGS & DURABLE JOB QUEUE
 // ---------------------------------------------------------------------------
@@ -347,7 +401,9 @@ model Campaign {
   subject          String
   previewText      String?
   segmentId        String?
+  listId           String?
   templateId       String?
+  smartSendingHours Int?     // If set (e.g. 16), skip contacts who received a marketing email in last N hours
   designJson       String    @default("{}") @db.LongText
   htmlContent      String    @default("") @db.LongText
   textContent      String    @default("") @db.LongText
@@ -368,6 +424,7 @@ model Campaign {
 
   workspace        Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   segment          Segment?            @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+  list             ContactList?        @relation(fields: [listId], references: [id], onDelete: SetNull)
   template         EmailTemplate?      @relation(fields: [templateId], references: [id], onDelete: SetNull)
   recipients       CampaignRecipient[]
   deliveryLogs     EmailDeliveryLog[]

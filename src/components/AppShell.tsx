@@ -14,6 +14,8 @@ import {
   BarChart3,
   Settings,
   ShieldCheck,
+  ListChecks,
+  Sparkles,
   ChevronDown,
   LogOut,
   Search,
@@ -48,7 +50,9 @@ interface AuthMeResponse {
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/audience", label: "Audience", icon: Users },
+  { href: "/lists", label: "Lists", icon: ListChecks },
   { href: "/segments", label: "Segments", icon: Filter },
+  { href: "/forms", label: "Signup Forms", icon: Sparkles },
   { href: "/campaigns", label: "Campaigns", icon: Mail },
   { href: "/automations", label: "Automations", icon: Workflow },
   { href: "/templates", label: "Templates", icon: FileText },

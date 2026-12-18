@@ -30,6 +30,12 @@ export async function queueCampaignSend(params: {
     const def = JSON.parse(campaign.segment.definitionJson) as SegmentDefinition;
     const evalRes = await evaluateWorkspaceSegment(params.workspaceId, def);
     contactIds = evalRes.contactIds;
+  } else if (campaign.listId) {
+    const members = await prisma.contactListMember.findMany({
+      where: { listId: campaign.listId },
+      select: { contactId: true },
+    });
+    contactIds = members.map((m) => m.contactId);
   } else {
     const subs = await prisma.contact.findMany({
       where: {
@@ -43,6 +49,11 @@ export async function queueCampaignSend(params: {
   }
 
   const uniqueIds = Array.from(new Set(contactIds));
+  const smartCutoff =
+    campaign.smartSendingHours && campaign.smartSendingHours > 0
+      ? new Date(Date.now() - campaign.smartSendingHours * 60 * 60 * 1000)
+      : null;
+
   let queuedCount = 0;
 
   for (const contactId of uniqueIds) {
@@ -51,6 +62,19 @@ export async function queueCampaignSend(params: {
       contactId
     );
     if (!eligibility.eligible) continue;
+
+    if (smartCutoff) {
+      const recentlySent = await prisma.emailDeliveryLog.findFirst({
+        where: {
+          workspaceId: params.workspaceId,
+          contactId,
+          messageType: "MARKETING",
+          sentAt: { gte: smartCutoff },
+        },
+        select: { id: true },
+      });
+      if (recentlySent) continue;
+    }
 
     await prisma.campaignRecipient.upsert({
       where: {

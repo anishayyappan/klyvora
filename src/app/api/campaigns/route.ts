@@ -14,6 +14,8 @@ const CreateCampaignSchema = z.object({
   subject: z.string().min(1).max(200),
   previewText: z.string().max(200).optional(),
   segmentId: z.string().optional().nullable(),
+  listId: z.string().optional().nullable(),
+  smartSendingHours: z.number().int().min(1).max(168).optional().nullable(),
   scheduledAt: z.string().optional().nullable(),
   design: z.object({
     backgroundColor: z.string().optional(),
@@ -62,6 +64,8 @@ export async function POST(req: NextRequest) {
         subject: parsed.data.subject.trim(),
         previewText: parsed.data.previewText?.trim() || null,
         segmentId: parsed.data.segmentId || null,
+        listId: parsed.data.listId || null,
+        smartSendingHours: parsed.data.smartSendingHours ?? null,
         scheduledAt: parsed.data.scheduledAt ? new Date(parsed.data.scheduledAt) : null,
         designJson: JSON.stringify(parsed.data.design),
         htmlContent: compiled.html,

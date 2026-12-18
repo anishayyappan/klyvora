@@ -271,6 +271,51 @@ CREATE TABLE `EmailAsset` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
+CREATE TABLE `ContactList` (
+    `id` VARCHAR(191) NOT NULL,
+    `workspaceId` VARCHAR(191) NOT NULL,
+    `name` VARCHAR(191) NOT NULL,
+    `description` VARCHAR(191) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    INDEX `ContactList_workspaceId_idx`(`workspaceId`),
+    UNIQUE INDEX `ContactList_workspaceId_name_key`(`workspaceId`, `name`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ContactListMember` (
+    `listId` VARCHAR(191) NOT NULL,
+    `contactId` VARCHAR(191) NOT NULL,
+    `addedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    PRIMARY KEY (`listId`, `contactId`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `SignupForm` (
+    `id` VARCHAR(191) NOT NULL,
+    `workspaceId` VARCHAR(191) NOT NULL,
+    `listId` VARCHAR(191) NULL,
+    `name` VARCHAR(191) NOT NULL,
+    `formType` VARCHAR(191) NOT NULL DEFAULT 'POPUP',
+    `status` VARCHAR(191) NOT NULL DEFAULT 'ACTIVE',
+    `headline` VARCHAR(191) NOT NULL,
+    `subheadline` VARCHAR(191) NULL,
+    `buttonText` VARCHAR(191) NOT NULL DEFAULT 'Subscribe',
+    `successMessage` VARCHAR(191) NOT NULL DEFAULT 'Thanks for subscribing!',
+    `accentColor` VARCHAR(191) NOT NULL DEFAULT '#00337C',
+    `triggerDelaySec` INTEGER NOT NULL DEFAULT 5,
+    `submissions` INTEGER NOT NULL DEFAULT 0,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    INDEX `SignupForm_workspaceId_status_idx`(`workspaceId`, `status`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
 CREATE TABLE `Campaign` (
     `id` VARCHAR(191) NOT NULL,
     `workspaceId` VARCHAR(191) NOT NULL,
@@ -284,7 +329,9 @@ CREATE TABLE `Campaign` (
     `subject` VARCHAR(191) NOT NULL,
     `previewText` VARCHAR(191) NULL,
     `segmentId` VARCHAR(191) NULL,
+    `listId` VARCHAR(191) NULL,
     `templateId` VARCHAR(191) NULL,
+    `smartSendingHours` INTEGER NULL,
     `designJson` LONGTEXT NOT NULL DEFAULT '{}',
     `htmlContent` LONGTEXT NOT NULL DEFAULT '',
     `textContent` LONGTEXT NOT NULL DEFAULT '',
@@ -711,10 +758,28 @@ ALTER TABLE `EmailTemplate` ADD CONSTRAINT `EmailTemplate_workspaceId_fkey` FORE
 ALTER TABLE `EmailAsset` ADD CONSTRAINT `EmailAsset_workspaceId_fkey` FOREIGN KEY (`workspaceId`) REFERENCES `Workspace`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE `ContactList` ADD CONSTRAINT `ContactList_workspaceId_fkey` FOREIGN KEY (`workspaceId`) REFERENCES `Workspace`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `ContactListMember` ADD CONSTRAINT `ContactListMember_listId_fkey` FOREIGN KEY (`listId`) REFERENCES `ContactList`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `ContactListMember` ADD CONSTRAINT `ContactListMember_contactId_fkey` FOREIGN KEY (`contactId`) REFERENCES `Contact`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `SignupForm` ADD CONSTRAINT `SignupForm_workspaceId_fkey` FOREIGN KEY (`workspaceId`) REFERENCES `Workspace`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `SignupForm` ADD CONSTRAINT `SignupForm_listId_fkey` FOREIGN KEY (`listId`) REFERENCES `ContactList`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE `Campaign` ADD CONSTRAINT `Campaign_workspaceId_fkey` FOREIGN KEY (`workspaceId`) REFERENCES `Workspace`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE `Campaign` ADD CONSTRAINT `Campaign_segmentId_fkey` FOREIGN KEY (`segmentId`) REFERENCES `Segment`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `Campaign` ADD CONSTRAINT `Campaign_listId_fkey` FOREIGN KEY (`listId`) REFERENCES `ContactList`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE `Campaign` ADD CONSTRAINT `Campaign_templateId_fkey` FOREIGN KEY (`templateId`) REFERENCES `EmailTemplate`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;

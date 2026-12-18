@@ -34,6 +34,10 @@ export default function AudiencePage() {
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [lists, setLists] = useState<Array<{ id: string; name: string }>>([]);
+  const [bulkTag, setBulkTag] = useState("");
+  const [bulkListId, setBulkListId] = useState("");
 
   // Add form state
   const [email, setEmail] = useState("");
@@ -67,7 +71,25 @@ export default function AudiencePage() {
 
   useEffect(() => {
     loadContacts();
+    fetch("/api/lists")
+      .then((r) => r.json())
+      .then((d) => setLists(d.lists || []));
   }, [status]);
+
+  async function runBulk(
+    action: "ADD_TAG" | "ADD_TO_LIST" | "UNSUBSCRIBE" | "DELETE",
+    value?: string
+  ) {
+    if (selectedIds.length === 0) return;
+    await fetch("/api/contacts/bulk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contactIds: selectedIds, action, value }),
+    });
+    setSelectedIds([]);
+    setBulkTag("");
+    loadContacts();
+  }
 
   async function handleCreateContact(e: React.FormEvent) {
     e.preventDefault();
@@ -181,6 +203,66 @@ export default function AudiencePage() {
         </button>
       </div>
 
+      {/* Bulk Action Bar */}
+      {selectedIds.length > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-[#00337C]">
+            {selectedIds.length} selected
+          </span>
+          <input
+            type="text"
+            value={bulkTag}
+            onChange={(e) => setBulkTag(e.target.value)}
+            placeholder="Tag name"
+            className="px-2.5 py-1 border border-slate-300 rounded bg-white"
+          />
+          <button
+            type="button"
+            onClick={() => runBulk("ADD_TAG", bulkTag)}
+            className="px-2.5 py-1 rounded bg-[#00337C] text-white font-medium"
+          >
+            Add Tag
+          </button>
+          {lists.length > 0 && (
+            <>
+              <select
+                value={bulkListId}
+                onChange={(e) => setBulkListId(e.target.value)}
+                className="px-2.5 py-1 border border-slate-300 rounded bg-white"
+              >
+                <option value="">Select list...</option>
+                {lists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => bulkListId && runBulk("ADD_TO_LIST", bulkListId)}
+                className="px-2.5 py-1 rounded bg-[#00337C] text-white font-medium"
+              >
+                Add to List
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => runBulk("UNSUBSCRIBE")}
+            className="px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-amber-800 font-medium"
+          >
+            Unsubscribe
+          </button>
+          <button
+            type="button"
+            onClick={() => runBulk("DELETE")}
+            className="px-2.5 py-1 rounded border border-red-200 bg-red-50 text-red-700 font-medium"
+          >
+            Delete
+          </button>
+        </div>
+      )}
+
       {/* Table */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         {loading ? (
@@ -200,6 +282,19 @@ export default function AudiencePage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  <th className="py-3 px-4 w-8">
+                    <input
+                      type="checkbox"
+                      checked={
+                        contacts.length > 0 && selectedIds.length === contacts.length
+                      }
+                      onChange={(e) =>
+                        setSelectedIds(
+                          e.target.checked ? contacts.map((c) => c.id) : []
+                        )
+                      }
+                    />
+                  </th>
                   <th className="py-3 px-4">Contact</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4">Tags</th>
@@ -210,6 +305,19 @@ export default function AudiencePage() {
               <tbody className="divide-y divide-slate-100 text-sm">
                 {contacts.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50/70">
+                    <td className="py-3 px-4">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(c.id)}
+                        onChange={(e) =>
+                          setSelectedIds((prev) =>
+                            e.target.checked
+                              ? [...prev, c.id]
+                              : prev.filter((id) => id !== c.id)
+                          )
+                        }
+                      />
+                    </td>
                     <td className="py-3 px-4">
                       <Link
                         href={`/audience/${c.id}`}
