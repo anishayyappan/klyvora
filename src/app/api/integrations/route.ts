@@ -4,6 +4,11 @@ import { handleApiError, requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { encryptJson, generateSecureToken } from "@/lib/crypto";
 import { recordAuditLog } from "@/lib/audit";
+import {
+  assertSafeStoreUrl,
+  syncStoreData,
+  verifyStoreConnection,
+} from "@/services/ecommerce-sync";
 
 const StoreSchema = z.object({
   platform: z.enum(["WOOCOMMERCE", "SHOPIFY", "CUSTOM_API"]),
@@ -22,10 +27,12 @@ export async function GET() {
         platform: true,
         storeName: true,
         storeUrl: true,
+        webhookSecret: true,
         syncStatus: true,
         lastSyncAt: true,
         lastError: true,
         createdAt: true,
+        _count: { select: { products: true, orders: true } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -47,12 +54,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const safeUrl = assertSafeStoreUrl(parsed.data.storeUrl);
+
+    // Verify actual API connectivity before saving as connected
+    const verification = await verifyStoreConnection({
+      platform: parsed.data.platform,
+      storeUrl: safeUrl,
+      credentials: parsed.data.credentials,
+    });
+
+    if (!verification.ok) {
+      return NextResponse.json(
+        { error: verification.error || "Could not connect to store API" },
+        { status: 400 }
+      );
+    }
+
     const store = await prisma.ecommerceStore.create({
       data: {
         workspaceId: ctx.workspaceId,
         platform: parsed.data.platform,
         storeName: parsed.data.storeName.trim(),
-        storeUrl: parsed.data.storeUrl.trim(),
+        storeUrl: safeUrl,
         encryptedCredentials: encryptJson(parsed.data.credentials),
         webhookSecret: generateSecureToken(24),
         syncStatus: "IDLE",
@@ -75,7 +98,16 @@ export async function POST(req: NextRequest) {
       entityId: store.id,
     });
 
-    return NextResponse.json({ store }, { status: 201 });
+    let initialSync = null;
+    if (parsed.data.platform === "WOOCOMMERCE") {
+      try {
+        initialSync = await syncStoreData(store.id, ctx.workspaceId);
+      } catch {
+        // Store is connected; sync error is recorded on store.lastError
+      }
+    }
+
+    return NextResponse.json({ store, initialSync }, { status: 201 });
   } catch (err) {
     return handleApiError(err);
   }
